@@ -11,18 +11,44 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
-import { Stack } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { StepsProvider } from '@/context/StepsContext';
+import { ChallengesProvider } from '@/context/ChallengesContext';
+import { WellnessProvider } from '@/context/WellnessContext';
+
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
+  const { user, isLoading } = useAuth();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (isLoading) return;
+    const inAuthGroup = segments[0] === '(auth)';
+    const inTabsGroup = segments[0] === '(tabs)';
+    if (user && inAuthGroup) {
+      // Signed in but still on an auth screen → go to app
+      router.replace('/(tabs)');
+    } else if (!user && !inAuthGroup) {
+      // Not signed in but on an app screen → go to login
+      router.replace('/(auth)/login');
+    }
+    // All other cases (deep links like /chat/[id], /exercise/[id]) are preserved
+  }, [user, isLoading, segments[0]]);
+
   return (
-    <Stack screenOptions={{ headerBackTitle: 'Back' }}>
+    <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      <Stack.Screen name="challenge/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
+      <Stack.Screen name="chat/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
+      <Stack.Screen name="exercise/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
+      <Stack.Screen name="wellness-log" options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }
@@ -47,9 +73,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <GestureHandlerRootView>
+          <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
-              <RootLayoutNav />
+              <AuthProvider>
+                <StepsProvider>
+                  <ChallengesProvider>
+                    <WellnessProvider>
+                      <RootLayoutNav />
+                    </WellnessProvider>
+                  </ChallengesProvider>
+                </StepsProvider>
+              </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>
