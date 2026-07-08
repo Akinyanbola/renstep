@@ -88,10 +88,10 @@ interface WellnessContextValue {
   unlockBadge: (id: string) => void;
 }
 
-const WELLNESS_KEY = '@stepsync_wellness_v2';
-const EVENTS_KEY = '@stepsync_events_v2';
-const CHAT_KEY = '@stepsync_chat_v2';
-const BADGES_KEY = '@stepsync_badges_v2';
+const WELLNESS_KEY = '@renstep_wellness_v2';
+const EVENTS_KEY = '@renstep_events_v2';
+const CHAT_KEY = '@renstep_chat_v2';
+const BADGES_KEY = '@renstep_badges_v2';
 
 const INITIAL_BADGES: Badge[] = [
   { id: 'b_first_steps', title: 'First Steps', description: 'Complete your first day of tracking', icon: 'footsteps-outline', category: 'daily', points: 50, unlocked: true, unlockedAt: new Date().toISOString() },

@@ -38,7 +38,7 @@ export default function ProfileScreen() {
   const lockedBadges = badges.filter(b => !b.unlocked);
 
   const handleSignOut = () => {
-    Alert.alert('Sign out', 'Are you sure you want to sign out of StepSync?', [
+    Alert.alert('Sign out', 'Are you sure you want to sign out of RenStep?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',

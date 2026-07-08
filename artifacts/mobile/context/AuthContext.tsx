@@ -22,7 +22,7 @@ interface AuthContextValue {
   updatePoints: (points: number) => Promise<void>;
 }
 
-const AUTH_KEY = '@stepsync_user';
+const AUTH_KEY = '@renstep_user';
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,

@@ -34,7 +34,7 @@ interface ChallengesContextValue {
   createChallenge: (c: Omit<Challenge, 'id' | 'status' | 'isJoined'>) => void;
 }
 
-const CHALLENGES_KEY = '@stepsync_challenges_v2';
+const CHALLENGES_KEY = '@renstep_challenges_v2';
 
 const INITIAL_CHALLENGES: Challenge[] = [
   {

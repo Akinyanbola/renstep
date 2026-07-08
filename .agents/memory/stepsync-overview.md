@@ -1,6 +1,6 @@
 ---
-name: StepSync mobile app overview
-description: Key decisions, privacy rules, and architecture for the StepSync Expo mobile app
+name: RenStep mobile app overview
+description: Key decisions, privacy rules, and architecture for the RenStep Expo mobile app
 ---
 
 ## Architecture

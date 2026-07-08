@@ -78,7 +78,7 @@ export default function LoginScreen() {
               <Ionicons name="footsteps" size={36} color={colors.primary} />
             </View>
             <Text style={[styles.appName, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
-              StepSync
+              RenStep
             </Text>
             <Text style={[styles.tagline, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
               Corporate Wellness Platform

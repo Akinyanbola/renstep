@@ -40,7 +40,7 @@ const StepsContext = createContext<StepsContextValue>({
   contributeToTeam: () => {},
 });
 
-const STEPS_KEY = '@stepsync_steps_v2';
+const STEPS_KEY = '@renstep_steps_v2';
 const today = () => new Date().toISOString().split('T')[0];
 
 function calcStreak(history: DailyRecord[]): number {
