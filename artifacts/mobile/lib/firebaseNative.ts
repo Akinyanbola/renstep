@@ -45,7 +45,11 @@ export const nativeMessaging = messagingMod;
  * null. Always branch on `hasNativeFirebase` (or the specific module you
  * need), never on `isFirebaseNativeSupported` alone, or features will
  * silently no-op in Expo Go instead of falling back / erroring visibly.
+ *
+ * Storage is intentionally excluded from this check: Firebase Storage
+ * requires the Blaze (pay-as-you-go) plan, which this project isn't on, so
+ * storage features are disabled app-wide rather than gated per-call.
  */
 export const hasNativeFirebase = Boolean(
-  firestoreMod && authMod && storageMod && messagingMod
+  firestoreMod && authMod && messagingMod
 );

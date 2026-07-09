@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Alert,
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -14,15 +13,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useSteps } from '@/context/StepsContext';
 import { useWellness } from '@/context/WellnessContext';
 import { useChallenges } from '@/context/ChallengesContext';
 import BadgeItem from '@/components/BadgeItem';
-import { hasNativeFirebase } from '@/lib/firebaseNative';
-import { uploadAvatar } from '@/lib/mediaStorage';
 
 export default function ProfileScreen() {
   const colors = useColors();
@@ -33,41 +29,6 @@ export default function ProfileScreen() {
   const { challenges } = useChallenges();
   const [goalModalVisible, setGoalModalVisible] = useState(false);
   const [goalInput, setGoalInput] = useState(steps.dailyGoal.toString());
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-
-  const handlePickAvatar = async () => {
-    if (!user) return;
-    if (!hasNativeFirebase) {
-      Alert.alert(
-        'Requires the native app',
-        'Photo uploads use Firebase Storage, which only works in a real EAS development build — not Expo Go or this web preview.'
-      );
-      return;
-    }
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    setUploadingAvatar(true);
-    try {
-      const url = await uploadAvatar(result.assets[0].uri, user.id);
-      if (url) {
-        setAvatarUrl(url);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    } catch (err) {
-      console.warn('[profile] avatar upload failed', err);
-      Alert.alert('Upload failed', 'Could not upload your photo. Please try again.');
-    } finally {
-      setUploadingAvatar(false);
-    }
-  };
 
   const topPt = insets.top + (Platform.OS === 'web' ? 67 : 0);
 
@@ -111,20 +72,11 @@ export default function ProfileScreen() {
       >
         {/* User card */}
         <View style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Pressable onPress={handlePickAvatar} disabled={uploadingAvatar}>
-            {avatarUrl ? (
-              <Image source={{ uri: avatarUrl }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, { backgroundColor: colors.primary + '33' }]}>
-                <Text style={[styles.avatarText, { color: colors.primary, fontFamily: 'Inter_700Bold' }]}>
-                  {user.initials}
-                </Text>
-              </View>
-            )}
-            <View style={[styles.avatarEditBadge, { backgroundColor: colors.primary, borderColor: colors.card }]}>
-              <Ionicons name={uploadingAvatar ? 'hourglass-outline' : 'camera-outline'} size={11} color={colors.primaryForeground} />
-            </View>
-          </Pressable>
+          <View style={[styles.avatar, { backgroundColor: colors.primary + '33' }]}>
+            <Text style={[styles.avatarText, { color: colors.primary, fontFamily: 'Inter_700Bold' }]}>
+              {user.initials}
+            </Text>
+          </View>
           <View style={styles.userInfo}>
             <Text style={[styles.userName, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
               {user.name}
@@ -311,10 +263,6 @@ const styles = StyleSheet.create({
   userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 18, borderWidth: 1 },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 24 },
-  avatarEditBadge: {
-    position: 'absolute', bottom: -2, right: -2, width: 22, height: 22, borderRadius: 11,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 2,
-  },
   userInfo: { flex: 1, gap: 4 },
   userName: { fontSize: 19 },
   userRole: { fontSize: 13 },
