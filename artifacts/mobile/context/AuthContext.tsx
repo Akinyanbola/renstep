@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { hasNativeFirebase } from '@/lib/firebaseNative';
+import { hasNativeFirebase, nativeAuth } from '@/lib/firebaseNative';
 import { registerForPushNotifications } from '@/lib/push';
 
 export interface UserProfile {
@@ -19,7 +19,10 @@ export interface UserProfile {
 interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
-  signIn: (email: string, name: string) => Promise<void>;
+  /** Real accounts on native builds: creates a Firebase Auth user if one doesn't exist yet, else signs in. */
+  signIn: (email: string, password: string, name: string) => Promise<void>;
+  /** Demo/local-only sign-in (no password, no real Firebase Auth account) — used by the demo account shortcuts. */
+  signInDemo: (email: string, name: string) => Promise<void>;
   signOut: () => Promise<void>;
   updatePoints: (points: number) => Promise<void>;
 }
@@ -30,9 +33,27 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   isLoading: true,
   signIn: async () => {},
+  signInDemo: async () => {},
   signOut: async () => {},
   updatePoints: async () => {},
 });
+
+function mapAuthError(err: any): string {
+  switch (err?.code) {
+    case 'auth/invalid-email':
+      return 'That email address looks invalid.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Contact your admin.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error — check your connection and try again.';
+    case 'auth/weak-password':
+      return 'Password is too weak — use at least 6 characters.';
+    default:
+      return 'Sign-in failed. Please try again.';
+  }
+}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(' ');
@@ -84,18 +105,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const signIn = useCallback(async (email: string, name: string) => {
+  const buildProfile = useCallback((id: string, email: string, name: string): UserProfile => {
     const lower = email.toLowerCase().trim();
     const demo = DEMO_USERS[lower];
-    const profile: UserProfile = demo
-      ? {
-          ...demo,
-          id: 'user_' + lower.replace(/[^a-z0-9]/g, ''),
-          joinedAt: new Date().toISOString(),
-          rewardPoints: 340,
-        }
+    return demo
+      ? { ...demo, id, joinedAt: new Date().toISOString(), rewardPoints: 340 }
       : {
-          id: 'user_' + Date.now().toString(36),
+          id,
           name: name || email.split('@')[0].replace('.', ' '),
           email: lower,
           initials: getInitials(name || email.split('@')[0]),
@@ -106,6 +122,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           joinedAt: new Date().toISOString(),
           rewardPoints: 0,
         };
+  }, []);
+
+  const finishSignIn = useCallback(async (profile: UserProfile) => {
     await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(profile));
     setUser(profile);
     if (hasNativeFirebase) {
@@ -115,9 +134,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Real account, backed by Firebase Auth (native builds only). Creates the
+  // account on first sign-in, signs in normally after that -- same flow
+  // corporate SSO UIs use, just with email/password instead of Microsoft.
+  const signIn = useCallback(async (email: string, password: string, name: string) => {
+    const lower = email.toLowerCase().trim();
+    if (!hasNativeFirebase) {
+      throw new Error(
+        'Real sign-in requires the native app (EAS development build) — not available in Expo Go or web preview. Use a demo account instead.'
+      );
+    }
+    let uid: string;
+    try {
+      const cred = await nativeAuth().signInWithEmailAndPassword(lower, password);
+      uid = cred.user.uid;
+    } catch (err: any) {
+      // Firebase returns `invalid-credential` (not `user-not-found`) for
+      // unknown emails on newer SDK versions to avoid leaking which emails
+      // are registered, so both codes must fall through to account
+      // creation, not just `user-not-found`.
+      if (err?.code === 'auth/user-not-found' || err?.code === 'auth/invalid-credential') {
+        try {
+          const cred = await nativeAuth().createUserWithEmailAndPassword(lower, password);
+          uid = cred.user.uid;
+        } catch (createErr: any) {
+          if (createErr?.code === 'auth/email-already-in-use') {
+            throw new Error('Incorrect password for this account.');
+          }
+          throw new Error(mapAuthError(createErr));
+        }
+      } else {
+        throw new Error(mapAuthError(err));
+      }
+    }
+    await finishSignIn(buildProfile(uid, lower, name));
+  }, [buildProfile, finishSignIn]);
+
+  // Local-only shortcut for the built-in demo accounts. Not a real Firebase
+  // Auth session -- Firestore-gated features (chat, team leaderboards) will
+  // not sync under this identity since there's no real request.auth.
+  // Any lingering real Firebase session is signed out first so the UI's
+  // demo identity can never diverge from the backend's auth identity.
+  const signInDemo = useCallback(async (email: string, name: string) => {
+    const lower = email.toLowerCase().trim();
+    if (hasNativeFirebase && nativeAuth().currentUser) {
+      await nativeAuth().signOut().catch(() => {});
+    }
+    await finishSignIn(buildProfile('user_' + lower.replace(/[^a-z0-9]/g, ''), lower, name));
+  }, [buildProfile, finishSignIn]);
+
   const signOut = useCallback(async () => {
     await AsyncStorage.removeItem(AUTH_KEY);
     setUser(null);
+    if (hasNativeFirebase) {
+      nativeAuth().signOut().catch(() => {});
+    }
   }, []);
 
   const updatePoints = useCallback(async (points: number) => {
@@ -128,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, signIn, signOut, updatePoints }}>
+    <AuthContext.Provider value={{ user, isLoading, signIn, signInDemo, signOut, updatePoints }}>
       {children}
     </AuthContext.Provider>
   );

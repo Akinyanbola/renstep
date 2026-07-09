@@ -26,25 +26,42 @@ const DEMO_ACCOUNTS = [
 export default function LoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { signIn } = useAuth();
+  const { signIn, signInDemo } = useAuth();
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showDemo, setShowDemo] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSignIn = async (emailOverride?: string, nameOverride?: string) => {
-    const targetEmail = emailOverride ?? email.trim();
-    if (!targetEmail) {
-      setError('Please enter your work email');
+  const handleSignIn = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail || !password) {
+      setError('Enter your work email and password');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
       return;
     }
     setError('');
     setIsLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // Simulate Microsoft OAuth redirect + token exchange
-    await new Promise(r => setTimeout(r, 1400));
     try {
-      await signIn(targetEmail, nameOverride ?? '');
+      await signIn(targetEmail, password, '');
+      router.replace('/(tabs)');
+    } catch (err: any) {
+      setError(err?.message ?? 'Sign-in failed. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDemoSignIn = async (demoEmail: string, demoName: string) => {
+    setError('');
+    setIsLoading(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      await signInDemo(demoEmail, demoName);
       router.replace('/(tabs)');
     } catch {
       setError('Sign-in failed. Please try again.');
@@ -91,7 +108,7 @@ export default function LoginScreen() {
               Sign in to continue
             </Text>
             <Text style={[styles.cardSub, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
-              Use your company Microsoft account
+              Use your company email account
             </Text>
 
             {/* Email input */}
@@ -116,15 +133,41 @@ export default function LoginScreen() {
                 style={[styles.input, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}
               />
             </View>
+
+            {/* Password input */}
+            <View
+              style={[
+                styles.inputWrap,
+                {
+                  backgroundColor: colors.input,
+                  borderColor: error ? colors.destructive : colors.border,
+                },
+              ]}
+            >
+              <Ionicons name="lock-closed-outline" size={18} color={colors.mutedForeground} />
+              <TextInput
+                value={password}
+                onChangeText={v => { setPassword(v); setError(''); }}
+                placeholder="Password (min 6 characters)"
+                placeholderTextColor={colors.mutedForeground}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.input, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}
+              />
+            </View>
             {error ? (
               <Text style={[styles.errorText, { color: colors.destructive, fontFamily: 'Inter_400Regular' }]}>
                 {error}
               </Text>
             ) : null}
+            <Text style={[styles.helperText, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
+              New here? Just enter your email + a password to create your account.
+            </Text>
 
-            {/* Microsoft sign-in button */}
+            {/* Sign in button */}
             <Pressable
-              onPress={() => handleSignIn()}
+              onPress={handleSignIn}
               disabled={isLoading}
               style={({ pressed }) => [
                 styles.msButton,
@@ -134,12 +177,9 @@ export default function LoginScreen() {
               {isLoading ? (
                 <ActivityIndicator color={colors.primaryForeground} />
               ) : (
-                <>
-                  <MicrosoftIcon />
-                  <Text style={[styles.msButtonText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
-                    Sign in with Microsoft
-                  </Text>
-                </>
+                <Text style={[styles.msButtonText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
+                  Sign in / Create account
+                </Text>
               )}
             </Pressable>
 
@@ -160,7 +200,7 @@ export default function LoginScreen() {
                 {DEMO_ACCOUNTS.map(a => (
                   <Pressable
                     key={a.email}
-                    onPress={() => handleSignIn(a.email, a.name)}
+                    onPress={() => handleDemoSignIn(a.email, a.name)}
                     style={({ pressed }) => [
                       styles.demoAccount,
                       {
@@ -203,22 +243,6 @@ export default function LoginScreen() {
   );
 }
 
-function MicrosoftIcon() {
-  return (
-    <View style={msStyles.grid}>
-      <View style={[msStyles.sq, { backgroundColor: '#F25022' }]} />
-      <View style={[msStyles.sq, { backgroundColor: '#7FBA00' }]} />
-      <View style={[msStyles.sq, { backgroundColor: '#00A4EF' }]} />
-      <View style={[msStyles.sq, { backgroundColor: '#FFB900' }]} />
-    </View>
-  );
-}
-
-const msStyles = StyleSheet.create({
-  grid: { width: 18, height: 18, flexWrap: 'wrap', gap: 1 },
-  sq: { width: 8, height: 8 },
-});
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   gradientTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
@@ -254,6 +278,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 15, height: '100%' },
   errorText: { fontSize: 12, marginTop: -6 },
+  helperText: { fontSize: 11, marginTop: -6, lineHeight: 15 },
   msButton: {
     flexDirection: 'row',
     alignItems: 'center',
