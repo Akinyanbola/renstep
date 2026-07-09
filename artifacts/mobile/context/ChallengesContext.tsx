@@ -1,5 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { hasNativeFirebase } from '@/lib/firebaseNative';
+import { incrementChallengeProgress, subscribeChallengeParticipants } from '@/lib/challengeSync';
+import { useAuth } from '@/context/AuthContext';
 
 export type ChallengeType = 'team' | 'individual';
 export type ChallengeStatus = 'active' | 'upcoming' | 'completed';
@@ -123,6 +126,9 @@ const ChallengesContext = createContext<ChallengesContextValue>({
 
 export function ChallengesProvider({ children }: { children: React.ReactNode }) {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const { user } = useAuth();
+  const challengesRef = useRef<Challenge[]>([]);
+  challengesRef.current = challenges;
 
   useEffect(() => {
     (async () => {
@@ -134,6 +140,23 @@ export function ChallengesProvider({ children }: { children: React.ReactNode }) 
       }
     })();
   }, []);
+
+  // On native builds, team challenges get their leaderboard from Firestore
+  // in real time so aggregate progress is visible cross-device. Individual
+  // challenges and everything else stays local-only (AsyncStorage).
+  useEffect(() => {
+    if (!hasNativeFirebase || !user) return;
+    const teamChallenges = challengesRef.current.filter(c => c.type === 'team');
+    const unsubscribes = teamChallenges.map(c =>
+      subscribeChallengeParticipants(c.id, c.type, user.teamId, participants => {
+        setChallenges(prev =>
+          prev.map(ch => (ch.id === c.id ? { ...ch, participants } : ch))
+        );
+      })
+    );
+    return () => unsubscribes.forEach(unsub => unsub());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.teamId, challenges.length]);
 
   const persist = useCallback((updated: Challenge[]) => {
     setChallenges(updated);
@@ -175,6 +198,7 @@ export function ChallengesProvider({ children }: { children: React.ReactNode }) 
 
   const updateMyProgress = useCallback(
     (challengeId: string, steps: number) => {
+      const challenge = challenges.find(c => c.id === challengeId);
       persist(
         challenges.map(c =>
           c.id === challengeId
@@ -187,8 +211,17 @@ export function ChallengesProvider({ children }: { children: React.ReactNode }) 
             : c
         )
       );
+      if (hasNativeFirebase && challenge && user) {
+        // Team challenges: contribute to the TEAM's aggregate only.
+        // Individual challenges: contribute to the user's own entry.
+        const participantId = challenge.type === 'team' ? user.teamId : user.id;
+        const displayName = challenge.type === 'team' ? user.teamName : user.name;
+        incrementChallengeProgress(challengeId, participantId, displayName, steps).catch(err =>
+          console.warn('[challenges] failed to sync progress', err)
+        );
+      }
     },
-    [challenges, persist]
+    [challenges, persist, user]
   );
 
   const createChallenge = useCallback(

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -16,6 +16,8 @@ import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { useWellness, ChatMessage } from '@/context/WellnessContext';
 import { useAuth } from '@/context/AuthContext';
+import { hasNativeFirebase } from '@/lib/firebaseNative';
+import { postChatMessage, subscribeChatMessages } from '@/lib/chatSync';
 
 function MessageBubble({ msg }: { msg: ChatMessage }) {
   const colors = useColors();
@@ -70,17 +72,40 @@ export default function ChatScreen() {
   const { chatRooms, chatMessages, sendMessage } = useWellness();
   const { user } = useAuth();
   const [text, setText] = useState('');
+  const [liveMessages, setLiveMessages] = useState<ChatMessage[] | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
   const room = chatRooms.find(r => r.id === id);
-  const messages = chatMessages.filter(m => m.roomId === id);
+  // On native builds, real-time Firestore messages replace the local mock
+  // once the first snapshot arrives. On web (no native Firebase), we fall
+  // back to the local AsyncStorage-backed messages so the preview still works.
+  const messages = liveMessages ?? chatMessages.filter(m => m.roomId === id);
   const topPt = insets.top + (Platform.OS === 'web' ? 67 : 0);
+
+  useEffect(() => {
+    if (!hasNativeFirebase || !user) return;
+    const unsubscribe = subscribeChatMessages(id, user.id, setLiveMessages);
+    return unsubscribe;
+  }, [id, user]);
 
   const handleSend = () => {
     const trimmed = text.trim();
     if (!trimmed || !user) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    sendMessage(id, trimmed, user.name, user.initials);
+    if (hasNativeFirebase) {
+      postChatMessage(id, {
+        senderId: user.id,
+        senderName: user.name,
+        senderInitials: user.initials,
+        content: trimmed,
+      }).catch(err => {
+        console.warn('[chat] failed to send, falling back to local', err);
+        sendMessage(id, trimmed, user.name, user.initials);
+      });
+    } else {
+      // Expo Go / web fallback so the mockup still demonstrates the feature.
+      sendMessage(id, trimmed, user.name, user.initials);
+    }
     setText('');
   };
 

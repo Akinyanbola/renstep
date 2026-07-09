@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { hasNativeFirebase } from '@/lib/firebaseNative';
+import { registerForPushNotifications } from '@/lib/push';
 
 export interface UserProfile {
   id: string;
@@ -106,6 +108,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
     await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(profile));
     setUser(profile);
+    if (hasNativeFirebase) {
+      registerForPushNotifications(profile.id).catch(err =>
+        console.warn('[auth] push registration failed', err)
+      );
+    }
   }, []);
 
   const signOut = useCallback(async () => {
