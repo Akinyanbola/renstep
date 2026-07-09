@@ -14,9 +14,14 @@
       "backgroundColor": "#080F1E"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.temitope.renstep",
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
-    "android": {},
+    "android": {
+      "package": "com.temitope.renstep",
+      "googleServicesFile": "./google-services.json"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
@@ -28,7 +33,11 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-firebase/messaging",
+      "expo-build-properties"
     ],
     "experiments": {
       "typedRoutes": true,
