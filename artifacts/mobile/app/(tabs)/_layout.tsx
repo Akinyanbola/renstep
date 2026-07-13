@@ -50,13 +50,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="challenges"
-        options={{
-          title: 'Challenges',
-          tabBarIcon: ({ color }) => <Ionicons name="trophy-outline" size={21} color={color} />,
-        }}
-      />
-      <Tabs.Screen
         name="community"
         options={{
           title: 'Team',

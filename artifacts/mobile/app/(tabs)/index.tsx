@@ -197,7 +197,7 @@ export default function DashboardScreen() {
           {[
             { label: 'Log Health', icon: 'heart-outline', color: '#EC4899', route: '/wellness-log' },
             { label: 'Exercise', icon: 'barbell-outline', color: colors.accent, route: '/(tabs)/health' },
-            { label: 'Challenges', icon: 'trophy-outline', color: '#F59E0B', route: '/(tabs)/challenges' },
+            { label: 'Challenges', icon: 'trophy-outline', color: '#F59E0B', route: '/(tabs)/community' },
           ].map(a => (
             <Pressable
               key={a.label}
@@ -224,7 +224,7 @@ export default function DashboardScreen() {
               <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
                 Active challenges
               </Text>
-              <Pressable onPress={() => router.push('/(tabs)/challenges')}>
+              <Pressable onPress={() => router.push('/(tabs)/community')}>
                 <Text style={[styles.seeAll, { color: colors.primary, fontFamily: 'Inter_500Medium' }]}>
                   See all
                 </Text>
