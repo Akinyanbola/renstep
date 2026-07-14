@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "945559645097",
+    "project_id": "renstep",
+    "storage_bucket": "renstep.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:945559645097:android:8f75329ebbe3d2638432b8",
+        "android_client_info": {
+          "package_name": "com.temitope.renstep"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCIA2ukLN61Izt8VU6LwNZSu9SivqpO-jc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
