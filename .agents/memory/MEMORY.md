@@ -1,1 +1,0 @@
-- [RenStep mobile app](stepsync-overview.md) — corporate wellness Expo app, AsyncStorage-only, dark-first navy/teal theme, Microsoft SSO mock
